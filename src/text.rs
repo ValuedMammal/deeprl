@@ -7,14 +7,14 @@ use crate::{DeepL, Error, Language, builder};
 /// Sets whether the translation engine should first split the input into sentences
 #[derive(Debug, Copy, Clone, Serialize)]
 pub enum SplitSentences {
-    /// No splitting
+    /// No splitting: each input text is treated as a single sentence
     #[serde(rename = "0")]
     None,
     /// By default, split on punctuation and newlines
     #[serde(rename = "1")]
     Default,
-    /// Split on punctuation only
-    #[serde(rename = "lowercase")]
+    /// Split on punctuation only, ignoring newlines
+    #[serde(rename = "nonewlines")]
     NoNewlines,
 }
 
@@ -159,5 +159,64 @@ impl DeepL {
         }
 
         Ok(resp.json()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The request body must use the parameter names and values documented by the API.
+    #[test]
+    fn text_options_serialize_to_api_request_body() {
+        let opt = TextOptions::new(Language::Es419)
+            .source_lang(Language::En)
+            .split_sentences(SplitSentences::NoNewlines)
+            .preserve_formatting(true)
+            .formality(Formality::PreferLess)
+            .glossary_id("abc".to_string())
+            .tag_handling(TagHandling::Html)
+            .non_splitting_tags(vec!["b".to_string()])
+            .outline_detection(false)
+            .splitting_tags(vec!["p".to_string()])
+            .ignore_tags(vec!["code".to_string()])
+            .text(vec!["hello".to_string()]);
+
+        let expect = json!({
+            "target_lang": "ES-419",
+            "source_lang": "EN",
+            "split_sentences": "nonewlines",
+            "preserve_formatting": true,
+            "formality": "prefer_less",
+            "glossary_id": "abc",
+            "tag_handling": "html",
+            "non_splitting_tags": ["b"],
+            "outline_detection": false,
+            "splitting_tags": ["p"],
+            "ignore_tags": ["code"],
+            "text": ["hello"],
+        });
+        assert_eq!(serde_json::to_value(&opt).unwrap(), expect);
+    }
+
+    #[test]
+    fn option_enums_serialize_to_api_values() {
+        fn to_json(v: impl Serialize) -> serde_json::Value {
+            serde_json::to_value(v).unwrap()
+        }
+
+        assert_eq!(to_json(SplitSentences::None), json!("0"));
+        assert_eq!(to_json(SplitSentences::Default), json!("1"));
+        assert_eq!(to_json(SplitSentences::NoNewlines), json!("nonewlines"));
+
+        assert_eq!(to_json(Formality::Default), json!("default"));
+        assert_eq!(to_json(Formality::More), json!("more"));
+        assert_eq!(to_json(Formality::Less), json!("less"));
+        assert_eq!(to_json(Formality::PreferMore), json!("prefer_more"));
+        assert_eq!(to_json(Formality::PreferLess), json!("prefer_less"));
+
+        assert_eq!(to_json(TagHandling::Xml), json!("xml"));
+        assert_eq!(to_json(TagHandling::Html), json!("html"));
     }
 }

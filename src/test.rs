@@ -3,8 +3,24 @@ use std::{env, str::FromStr, thread, time::Duration};
 
 const KEY: &str = env!("DEEPL_API_KEY");
 
+/// Translate, retrying with backoff when rate limited (429), which can happen when tests
+/// send many requests in parallel.
+fn translate_retry(dl: &DeepL, opt: TextOptions) -> Result<TranslateTextResult, Error> {
+    let mut delay = Duration::from_millis(250);
+    for _ in 0..5 {
+        match dl.translate(opt.clone()) {
+            Err(Error::Response(status, _)) if status == StatusCode::TOO_MANY_REQUESTS => {
+                thread::sleep(delay);
+                delay *= 2;
+            }
+            res => return res,
+        }
+    }
+    dl.translate(opt)
+}
+
 #[test]
-fn configure() {
+fn client_sets_user_agent_and_auth_headers() {
     // test set user client + app agent
     let app = "my-app/1.2.3";
     let client = reqwest::blocking::Client::builder()
@@ -32,7 +48,7 @@ fn configure() {
 }
 
 #[test]
-fn usage() {
+fn usage_reports_character_limit() {
     let dl = DeepL::new(KEY);
 
     let resp = dl.usage();
@@ -43,7 +59,7 @@ fn usage() {
 }
 
 #[test]
-fn languages() {
+fn language_variants_cover_all_api_languages() {
     let dl = DeepL::new(KEY);
 
     let source_langs = dl.languages(LanguageType::Source).unwrap();
@@ -60,7 +76,7 @@ fn languages() {
 }
 
 #[test]
-fn translate_text() {
+fn translate_returns_translation() {
     let dl = DeepL::new(KEY);
 
     let src = Language::En;
@@ -73,7 +89,7 @@ fn translate_text() {
 }
 
 #[test]
-fn translate_error_empty_text() {
+fn translate_rejects_empty_text() {
     let dl = DeepL::new(KEY);
 
     let cases: Vec<Option<Vec<String>>> = vec![None, Some(vec![]), Some(vec!["".to_string()])];
@@ -91,32 +107,78 @@ fn translate_error_empty_text() {
     }
 }
 
+/// The API rejects unknown parameter values with a 400, so this checks every option value
+/// we serialize is one the API accepts, independent of what the model outputs.
 #[test]
-fn translate_options() {
+fn translate_accepts_all_option_values() {
     let dl = DeepL::new(KEY);
+    let text = || vec!["good morning".to_string()];
 
-    let text = vec!["you\nare nice".to_string()];
+    for split in [
+        SplitSentences::None,
+        SplitSentences::Default,
+        SplitSentences::NoNewlines,
+    ] {
+        let opt = TextOptions::new(Language::De).split_sentences(split).text(text());
+        let res = translate_retry(&dl, opt);
+        assert!(res.is_ok(), "{split:?}: {res:?}");
+    }
 
-    let opt = TextOptions::new(Language::Fr)
+    // DE supports formality
+    for formality in [
+        Formality::Default,
+        Formality::More,
+        Formality::Less,
+        Formality::PreferMore,
+        Formality::PreferLess,
+    ] {
+        let opt = TextOptions::new(Language::De).formality(formality).text(text());
+        let res = translate_retry(&dl, opt);
+        assert!(res.is_ok(), "{formality:?}: {res:?}");
+    }
+
+    for tag_handling in [TagHandling::Xml, TagHandling::Html] {
+        let opt = TextOptions::new(Language::De).tag_handling(tag_handling).text(text());
+        let res = translate_retry(&dl, opt);
+        assert!(res.is_ok(), "{tag_handling:?}: {res:?}");
+    }
+
+    let opt = TextOptions::new(Language::De)
         .source_lang(Language::En)
-        .split_sentences(SplitSentences::None)
         .preserve_formatting(true)
-        .formality(Formality::PreferLess)
-        .text(text);
+        .outline_detection(false)
+        .tag_handling(TagHandling::Xml)
+        .splitting_tags(vec!["p".to_string()])
+        .non_splitting_tags(vec!["b".to_string()])
+        .ignore_tags(vec!["code".to_string()])
+        .text(text());
+    let res = translate_retry(&dl, opt);
+    assert!(res.is_ok(), "{res:?}");
+}
 
-    // newline in the text string
-    // lowercase, no punctuation
-    // less formal
-    let expect = "tu es gentille";
+/// A strict formality setting fails for a target language without formality support,
+/// while the "prefer" variants fall back to the default.
+#[test]
+fn translate_strict_formality_fails_for_unsupported_target() {
+    let dl = DeepL::new(KEY);
+    let opt = |formality| {
+        TextOptions::new(Language::EnUs)
+            .formality(formality)
+            .text(vec!["guten Morgen".to_string()])
+    };
 
-    let resp = dl.translate(opt).unwrap();
-    let translation = &resp.translations[0];
+    let res = translate_retry(&dl, opt(Formality::Less));
+    assert!(
+        matches!(res, Err(Error::Response(status, _)) if status == 400),
+        "{res:?}"
+    );
 
-    assert_eq!(translation.text, expect);
+    let res = translate_retry(&dl, opt(Formality::PreferLess));
+    assert!(res.is_ok(), "{res:?}");
 }
 
 #[test]
-fn translate_tags() {
+fn translate_xml_keeps_ignored_tags_and_structure() {
     let dl = DeepL::new(KEY);
 
     let xml = r"
@@ -131,28 +193,28 @@ fn translate_tags() {
 </xml>"
         .to_string();
 
-    let text = vec![xml];
-    let split = vec!["p".to_string()];
-    let ignore = vec!["title".to_string()];
-
     let opt = TextOptions::new(Language::Fr)
         .source_lang(Language::En)
         .tag_handling(TagHandling::Xml)
         .outline_detection(false)
-        .splitting_tags(split)
-        .ignore_tags(ignore)
-        .text(text);
+        .splitting_tags(vec!["p".to_string()])
+        .ignore_tags(vec!["title".to_string()])
+        .text(vec![xml]);
 
     let resp = dl.translate(opt).unwrap();
     let text = &resp.translations[0].text;
-    assert!(text.contains("<title>My English title</title>"));
-    assert!(text.contains("<p>Parlez-vous français ?</p>"));
-    assert!(text.contains("<p>Le crabe rouge</p>"));
+
+    // content of ignored tags is returned verbatim
+    assert!(text.contains("<title>My English title</title>"), "{text}");
+    // tag structure is preserved, and the rest is translated
+    assert_eq!(text.matches("<p>").count(), 2, "{text}");
+    assert!(!text.contains("Do you speak French?"), "{text}");
+    assert!(!text.contains("The red crab"), "{text}");
 }
 
 #[test]
 #[ignore]
-fn document() {
+fn document_upload_status_download() {
     let dl = DeepL::new(KEY);
 
     // create file
@@ -186,7 +248,7 @@ fn document() {
 }
 
 #[test]
-fn glossary_pairs() {
+fn glossary_language_pairs_not_empty() {
     // get supported glossary language pairs
     let dl = DeepL::new(KEY);
 
@@ -198,7 +260,7 @@ fn glossary_pairs() {
 }
 
 #[test]
-fn glossaries() {
+fn glossaries_list() {
     // list available glossaries
     let dl = DeepL::new(KEY);
 
@@ -212,7 +274,7 @@ fn glossaries() {
 
 #[test]
 #[ignore]
-fn glossary_all() {
+fn glossary_create_use_delete() {
     // create csv file with two glossary entries
     let dl = DeepL::new(KEY);
 
@@ -242,7 +304,7 @@ fn glossary_all() {
         .glossary_id(glos_id.clone())
         .text(text);
 
-    let result = dl.translate(opts).unwrap();
+    let result = translate_retry(&dl, opts).unwrap();
     let translations = result.translations;
     assert_eq!(translations[0].text, "ciao");
 
@@ -259,7 +321,7 @@ fn glossary_all() {
 }
 
 #[test]
-fn test_error() {
+fn translate_rejects_invalid_language_pair() {
     let dl = DeepL::new(KEY);
 
     // translate using an invalid match
@@ -275,27 +337,8 @@ fn test_error() {
     assert!(res.is_err());
 }
 
-// Doc tests
 #[test]
-fn doc_text_options() {
-    let dl = DeepL::new(KEY);
-
-    let text = vec!["you are nice \nthe red crab".to_string()];
-    let target_lang = Language::Fr;
-
-    let opt = TextOptions::new(target_lang)
-        .split_sentences(SplitSentences::None)
-        .preserve_formatting(true)
-        .formality(Formality::PreferLess)
-        .text(text);
-
-    let translations = dl.translate(opt).unwrap().translations;
-
-    assert_eq!(&translations[0].text, "tu es gentil le crabe rouge");
-}
-
-#[test]
-fn doc_text_html() {
+fn translate_html_skips_notranslate_elements() {
     let dl = DeepL::new(KEY);
 
     let html = r#"
@@ -311,7 +354,9 @@ fn doc_text_html() {
     let trans = dl.translate(opt).unwrap().translations;
 
     let text = &trans[0].text;
-    // dbg!(text);
-    assert!(text.contains("good morning"));
-    assert!(text.contains("buenos días"));
+
+    // the notranslate element is returned verbatim, the rest is translated
+    assert!(text.contains(r#"<h2 class="notranslate">good morning</h2>"#), "{text}");
+    assert_eq!(text.matches("good morning").count(), 1, "{text}");
+    assert_eq!(text.matches("<p>").count(), 1, "{text}");
 }
