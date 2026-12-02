@@ -46,37 +46,17 @@ fn usage() {
 fn languages() {
     let dl = DeepL::new(KEY);
 
-    // fetch source langs
-    let langs = dl.languages(LanguageType::Source).unwrap();
-
-    // fetch target langs, filtering duplicates
+    let source_langs = dl.languages(LanguageType::Source).unwrap();
     let target_langs = dl.languages(LanguageType::Target).unwrap();
-    let target_langs: Vec<LanguageInfo> = target_langs
-        .into_iter()
-        .filter(|l| {
-            let code = &l.language;
-            for src_lang in &langs {
-                if code == &src_lang.language {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
 
     // test we have modeled all available langs
-    // should run with --show-output
-    let _: Vec<Language> = langs
+    let missing: Vec<String> = source_langs
         .iter()
         .chain(target_langs.iter())
-        .map(|info| {
-            let code = &info.language;
-            let name = &info.name;
-            Language::from_str(code)
-                .map_err(|_| println!("Failed to convert lang: {code} {name}"))
-                .unwrap()
-        })
+        .filter(|info| Language::from_str(&info.language).is_err())
+        .map(|info| format!("{} {}", info.language, info.name))
         .collect();
+    assert!(missing.is_empty(), "unmodeled languages: {missing:?}");
 }
 
 #[test]
