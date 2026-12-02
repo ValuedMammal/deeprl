@@ -2,7 +2,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{builder, DeepL, Error, Language};
+use crate::{DeepL, Error, Language, builder};
 
 /// Sets whether the translation engine should first split the input into sentences
 #[derive(Debug, Copy, Clone, Serialize)]
@@ -112,8 +112,7 @@ impl DeepL {
     /// # use deeprl::*;
     /// # let dl = DeepL::new(&std::env::var("DEEPL_API_KEY").unwrap());
     /// let text = vec!["good morning"];
-    /// let options = TextOptions::new(Language::Es)
-    ///     .text(vec!["good morning".to_string()]);
+    /// let options = TextOptions::new(Language::Es).text(vec!["good morning".to_string()]);
     /// let res = dl.translate(options).unwrap();
     /// assert!(!res.translations.is_empty());
     /// ```
@@ -156,10 +155,7 @@ impl DeepL {
         let resp = self.post(url).json(&obj).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)

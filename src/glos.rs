@@ -83,10 +83,7 @@ impl DeepL {
         let resp = self.get(url).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)
@@ -113,14 +110,7 @@ impl DeepL {
     /// let entries = "hello,ciao".to_string();
     /// let fmt = GlossaryEntriesFormat::Csv;
     ///
-    /// let glossary = dl.glossary_new(
-    ///     name,
-    ///     source_lang,
-    ///     target_lang,
-    ///     entries,
-    ///     fmt
-    /// )
-    /// .unwrap();
+    /// let glossary = dl.glossary_new(name, source_lang, target_lang, entries, fmt).unwrap();
     /// assert!(!glossary.glossary_id.is_empty());
     /// ```
     pub fn glossary_new(
@@ -141,17 +131,10 @@ impl DeepL {
             ("entries_format", fmt.to_string()),
         ]);
 
-        let resp = self
-            .post(url)
-            .form(&params)
-            .send()
-            .map_err(Error::Reqwest)?;
+        let resp = self.post(url).form(&params).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)
@@ -166,10 +149,7 @@ impl DeepL {
         let resp = self.get(url).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)
@@ -184,10 +164,7 @@ impl DeepL {
         let resp = self.get(url).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)
@@ -208,10 +185,7 @@ impl DeepL {
             .map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         let t = resp.text()?;

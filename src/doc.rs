@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use reqwest::blocking::multipart;
 
-use crate::{builder, DeepL, Error, Formality, Language};
+use crate::{DeepL, Error, Formality, Language, builder};
 
 /// Document handle
 #[derive(Debug, Deserialize, Serialize)]
@@ -131,17 +131,10 @@ impl DeepL {
 
         let form = opt.into_multipart()?;
 
-        let resp = self
-            .post(url)
-            .multipart(form)
-            .send()
-            .map_err(Error::Reqwest)?;
+        let resp = self.post(url).multipart(form).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)
@@ -159,17 +152,10 @@ impl DeepL {
         let key = doc.document_key.clone();
         let params = vec![("document_key", key)];
 
-        let resp = self
-            .post(url)
-            .form(&params)
-            .send()
-            .map_err(Error::Reqwest)?;
+        let resp = self.post(url).form(&params).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)
@@ -191,17 +177,10 @@ impl DeepL {
 
         let params = vec![("document_key", doc.document_key)];
 
-        let mut resp = self
-            .post(url)
-            .form(&params)
-            .send()
-            .map_err(Error::Reqwest)?;
+        let mut resp = self.post(url).form(&params).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         // write out file

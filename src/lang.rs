@@ -157,7 +157,7 @@ impl DeepL {
     /// let language = &source_langs[0];
     /// println!("{}", language.language);
     /// println!("{}", language.name);
-    ///```
+    /// ```
     pub fn languages(&self, lang_type: LanguageType) -> Result<Vec<LanguageInfo>, Error> {
         let url = format!("{}/languages", self.url);
 
@@ -172,10 +172,7 @@ impl DeepL {
         let resp = self.get(url).query(&q).send().map_err(Error::Reqwest)?;
 
         if !resp.status().is_success() {
-            return Err(Error::Response(
-                resp.status(),
-                resp.text().unwrap_or_default(),
-            ));
+            return Err(Error::Response(resp.status(), resp.text().unwrap_or_default()));
         }
 
         Ok(resp.json()?)

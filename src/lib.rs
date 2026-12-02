@@ -16,9 +16,7 @@
 //! let dl = DeepL::new(&key);
 //!
 //! // Translate 'good morning' to German
-//! let text = vec![
-//!     "good morning".to_string(),
-//! ];
+//! let text = vec!["good morning".to_string()];
 //!
 //! let opt = TextOptions::new(Language::De).text(text);
 //!
@@ -33,9 +31,7 @@
 //! ```
 //! use deeprl::DeepL;
 //!
-//! let dl = DeepL::new(
-//!     &std::env::var("DEEPL_API_KEY").unwrap()
-//! );
+//! let dl = DeepL::new(&std::env::var("DEEPL_API_KEY").unwrap());
 //!
 //! let usage = dl.usage().unwrap();
 //! assert!(usage.character_limit > 0);
@@ -57,8 +53,8 @@ use core::fmt;
 use serde::Deserialize;
 use std::io;
 
-use reqwest::header;
 use reqwest::StatusCode;
+use reqwest::header;
 
 mod doc;
 mod glos;
@@ -246,10 +242,7 @@ impl DeepL {
             APP_USER_AGENT.to_string()
         };
         let mut map = reqwest::header::HeaderMap::new();
-        map.insert(
-            header::USER_AGENT,
-            header::HeaderValue::from_str(&app).unwrap(),
-        );
+        map.insert(header::USER_AGENT, header::HeaderValue::from_str(&app).unwrap());
 
         // auth
         map.insert(
