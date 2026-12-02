@@ -1,7 +1,7 @@
 use super::*;
 use std::{env, str::FromStr, thread, time::Duration};
 
-const KEY: &'static str = env!("DEEPL_API_KEY");
+const KEY: &str = env!("DEEPL_API_KEY");
 
 #[test]
 fn configure() {

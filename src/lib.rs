@@ -193,7 +193,7 @@ impl DeepL {
             client: reqwest::blocking::Client::new(),
             url: reqwest::Url::parse(base).unwrap(),
             user_agent: None,
-            auth: format!("DeepL-Auth-Key {}", &key),
+            auth: format!("DeepL-Auth-Key {}", key),
         }
     }
 
