@@ -1,7 +1,17 @@
-use super::*;
+//! Tests that call the live DeepL API.
+//!
+//! Every test here is `#[ignore]`d so that `cargo test` works offline. Run them with
+//! `just test-online` (or `just test-online-all` to include the heavy ones), which needs
+//! `DEEPL_API_KEY` set.
+
+use deeprl::*;
+use reqwest::StatusCode;
 use std::{env, str::FromStr, thread, time::Duration};
 
-const KEY: &str = env!("DEEPL_API_KEY");
+/// Reads the API key at run time, so the tests build without one.
+fn key() -> String {
+    env::var("DEEPL_API_KEY").expect("DEEPL_API_KEY must be set to run online tests")
+}
 
 /// Translate, retrying with backoff when rate limited (429), which can happen when tests
 /// send many requests in parallel.
@@ -20,36 +30,9 @@ fn translate_retry(dl: &DeepL, opt: TextOptions) -> Result<TranslateTextResult, 
 }
 
 #[test]
-fn client_sets_user_agent_and_auth_headers() {
-    // test set user client + app agent
-    let app = "my-app/1.2.3";
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(21))
-        .build()
-        .unwrap();
-
-    let mut dl = DeepL::new(KEY);
-    dl.client(client);
-    dl.set_app_info(app.to_owned());
-
-    let url = format!("{}/usage", dl.url);
-    let req = dl.get(url).build().unwrap();
-    let headers = req.headers();
-
-    assert_eq!(
-        headers.get("User-Agent").unwrap(),
-        header::HeaderValue::from_static(app)
-    );
-    let auth = format!("DeepL-Auth-Key {}", KEY);
-    assert_eq!(
-        headers.get("Authorization").unwrap(),
-        header::HeaderValue::from_str(&auth).unwrap()
-    );
-}
-
-#[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn usage_reports_character_limit() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let resp = dl.usage();
     assert!(resp.is_ok());
@@ -59,8 +42,9 @@ fn usage_reports_character_limit() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn language_variants_cover_all_api_languages() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let source_langs = dl.languages(LanguageType::Source).unwrap();
     let target_langs = dl.languages(LanguageType::Target).unwrap();
@@ -76,8 +60,9 @@ fn language_variants_cover_all_api_languages() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn translate_returns_translation() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let src = Language::En;
     let text = vec!["good morning".to_string()];
@@ -88,30 +73,12 @@ fn translate_returns_translation() {
     assert!(!translation.text.is_empty());
 }
 
-#[test]
-fn translate_rejects_empty_text() {
-    let dl = DeepL::new(KEY);
-
-    let cases: Vec<Option<Vec<String>>> = vec![None, Some(vec![]), Some(vec!["".to_string()])];
-    for text in cases {
-        let mut opt = TextOptions::new(Language::De);
-        if let Some(text) = text {
-            opt = opt.text(text);
-        }
-        let res = dl.translate(opt);
-        assert!(matches!(
-            res,
-            Err(Error::Api(s))
-            if s.contains("empty")
-        ));
-    }
-}
-
 /// The API rejects unknown parameter values with a 400, so this checks every option value
 /// we serialize is one the API accepts, independent of what the model outputs.
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn translate_accepts_all_option_values() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
     let text = || vec!["good morning".to_string()];
 
     for split in [
@@ -159,8 +126,9 @@ fn translate_accepts_all_option_values() {
 /// A strict formality setting fails for a target language without formality support,
 /// while the "prefer" variants fall back to the default.
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn translate_strict_formality_fails_for_unsupported_target() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
     let opt = |formality| {
         TextOptions::new(Language::EnUs)
             .formality(formality)
@@ -178,8 +146,9 @@ fn translate_strict_formality_fails_for_unsupported_target() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn translate_xml_keeps_ignored_tags_and_structure() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let xml = r"
 <xml>
@@ -213,9 +182,9 @@ fn translate_xml_keeps_ignored_tags_and_structure() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "heavy: requires DEEPL_API_KEY, creates documents/glossaries"]
 fn document_upload_status_download() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     // create file
     let text = "good morning".to_string();
@@ -248,9 +217,10 @@ fn document_upload_status_download() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn glossary_language_pairs_not_empty() {
     // get supported glossary language pairs
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let result = dl.glossary_languages().unwrap();
     let pairs = result.supported_languages;
@@ -260,9 +230,10 @@ fn glossary_language_pairs_not_empty() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn glossaries_list() {
     // list available glossaries
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let result = dl.glossaries().unwrap();
     let glossaries = result.glossaries;
@@ -273,10 +244,10 @@ fn glossaries_list() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "heavy: requires DEEPL_API_KEY, creates documents/glossaries"]
 fn glossary_create_use_delete() {
     // create csv file with two glossary entries
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     // test create glossary
     let name = "my_glossary".to_string();
@@ -321,8 +292,9 @@ fn glossary_create_use_delete() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn translate_rejects_invalid_language_pair() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     // translate using an invalid match
     let res = dl.translate(
@@ -338,8 +310,9 @@ fn translate_rejects_invalid_language_pair() {
 }
 
 #[test]
+#[ignore = "requires DEEPL_API_KEY"]
 fn translate_html_skips_notranslate_elements() {
-    let dl = DeepL::new(KEY);
+    let dl = DeepL::new(&key());
 
     let html = r#"
 <h2 class="notranslate">good morning</h2>

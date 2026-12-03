@@ -268,4 +268,56 @@ impl DeepL {
 }
 
 #[cfg(test)]
-mod test;
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn client_sets_user_agent_and_auth_headers() {
+        // test set user client + app agent
+        let app = "my-app/1.2.3";
+        let client = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(21))
+            .build()
+            .unwrap();
+
+        let key = "test-key:fx";
+        let mut dl = DeepL::new(key);
+        dl.client(client);
+        dl.set_app_info(app.to_owned());
+
+        let url = format!("{}/usage", dl.url);
+        let req = dl.get(url).build().unwrap();
+        let headers = req.headers();
+
+        assert_eq!(
+            headers.get("User-Agent").unwrap(),
+            header::HeaderValue::from_static(app)
+        );
+        let auth = format!("DeepL-Auth-Key {key}");
+        assert_eq!(
+            headers.get("Authorization").unwrap(),
+            header::HeaderValue::from_str(&auth).unwrap()
+        );
+    }
+
+    #[test]
+    fn translate_rejects_empty_text() {
+        // validated before any request is sent, so no real key is needed
+        let dl = DeepL::new("test-key:fx");
+
+        let cases: Vec<Option<Vec<String>>> = vec![None, Some(vec![]), Some(vec!["".to_string()])];
+        for text in cases {
+            let mut opt = TextOptions::new(Language::De);
+            if let Some(text) = text {
+                opt = opt.text(text);
+            }
+            let res = dl.translate(opt);
+            assert!(matches!(
+                res,
+                Err(Error::Api(s))
+                if s.contains("empty")
+            ));
+        }
+    }
+}
