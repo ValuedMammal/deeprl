@@ -9,7 +9,7 @@
 //!  
 //! ## Examples
 //! Create a new client with a valid API token to access the associated methods. For instance, you may wish to translate a simple text string to some target language.
-//! ```
+//! ```rust,no_run
 //! use deeprl::{DeepL, Language, TextOptions};
 //!
 //! let key = std::env::var("DEEPL_API_KEY").unwrap();
@@ -28,7 +28,7 @@
 //! ```
 //!
 //! As a helpful sanity check, make sure you're able to return account usage statistics.
-//! ```
+//! ```rust,no_run
 //! use deeprl::DeepL;
 //!
 //! let dl = DeepL::new(&std::env::var("DEEPL_API_KEY").unwrap());

@@ -120,7 +120,7 @@ impl DeepL {
     /// Translate text inside HTML. Note we can skip translation for tags with
     /// with the special "notranslate" attribute.
     ///
-    /// ```rust
+    /// ```rust,no_run
     /// # use deeprl::*;
     /// # let dl = DeepL::new(&std::env::var("DEEPL_API_KEY").unwrap());
     /// let raw_html = r#"
