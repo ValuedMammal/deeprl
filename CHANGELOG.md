@@ -4,7 +4,7 @@ All notable changes will be documented in this file. This project adheres to sem
 
 ## [Unreleased]
 
-### In progress
+## [0.6.0] - 2026-12-02
 
 ### Added
 
@@ -14,13 +14,16 @@ All notable changes will be documented in this file. This project adheres to sem
 
 - `Language` is now `#[non_exhaustive]`
 - Unset options are omitted from text translation requests instead of being sent as `null`
+- Rust edition 2024, with a minimum supported Rust version (MSRV) of 1.85
+- deps: Bump `reqwest` to 0.13
+- docs: The README is now just a quickstart and serves as the crate-level docs
 
 ### Fixed
 
 - `Language::Es419` now serializes as `ES-419` (was `ES419`) in text translation requests
 - `SplitSentences::NoNewlines` now serializes as `nonewlines` (was `lowercase`, which the API rejected)
 
-## [0.5.0] - 2025-11-1
+## [0.5.0] - 2025-11-01
 
 ### Fixed
 
