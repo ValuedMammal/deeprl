@@ -200,6 +200,17 @@ mod tests {
         assert_eq!(serde_json::to_value(&opt).unwrap(), expect);
     }
 
+    /// Options that are not set must be left out of the request body, not sent as `null`.
+    #[test]
+    fn text_options_omit_unset_fields() {
+        let opt = TextOptions::new(Language::De).text(vec!["hi".to_string()]);
+        let expect = json!({
+            "target_lang": "DE",
+            "text": ["hi"],
+        });
+        assert_eq!(serde_json::to_value(&opt).unwrap(), expect);
+    }
+
     #[test]
     fn option_enums_serialize_to_api_values() {
         fn to_json(v: impl Serialize) -> serde_json::Value {

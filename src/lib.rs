@@ -156,7 +156,10 @@ macro_rules! builder {
             #[derive(Debug, Clone, serde::Serialize)]
             pub struct [<$name Options>] {
                 $($must_field: $must_type,)+
-                $($opt_field: Option<$opt_type>,)+
+                $(
+                    #[serde(skip_serializing_if = "Option::is_none")]
+                    $opt_field: Option<$opt_type>,
+                )+
             }
 
             impl [<$name Options>] {
