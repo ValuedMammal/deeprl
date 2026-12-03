@@ -86,4 +86,5 @@ All notable changes will be documented in this file. This project adheres to sem
 
 - Publish deeprl on [crates.io](https://crates.io/crates/deeprl)
 
-[0.6.0]: https://github.com/ValuedMammal/deeprl/releases/tag/0.6.0
+[0.6.0]: https://github.com/ValuedMammal/deeprl/compare/0.5.0...0.6.0
+[0.5.0]: https://github.com/ValuedMammal/deeprl/releases/tag/0.5.0
