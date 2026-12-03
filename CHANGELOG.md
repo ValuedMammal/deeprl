@@ -6,6 +6,20 @@ All notable changes will be documented in this file. This project adheres to sem
 
 ### In progress
 
+### Added
+
+- Support for all languages currently listed by the DeepL API, including regional variants DE-CH, DE-DE, ES-ES, FR-CA, FR-FR
+
+### Changed
+
+- `Language` is now `#[non_exhaustive]`
+- Unset options are omitted from text translation requests instead of being sent as `null`
+
+### Fixed
+
+- `Language::Es419` now serializes as `ES-419` (was `ES419`) in text translation requests
+- `SplitSentences::NoNewlines` now serializes as `nonewlines` (was `lowercase`, which the API rejected)
+
 ## [0.5.0] - 2025-11-1
 
 ### Fixed
